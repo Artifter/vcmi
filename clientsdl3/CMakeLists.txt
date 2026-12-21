@@ -122,8 +122,15 @@ elseif(IOS)
 endif()
 
 if(APPLE)
-	# MetalFX is weak-linked so that the client still starts on macOS 12 / iOS 15, which lack it
-	target_link_libraries(vcmisdl3 PRIVATE "-framework Metal" "-weak_framework MetalFX")
+	# MetalFX is weak-linked so that the client still starts on macOS 12 / iOS 15, which lack it.
+	# Foundation and the Objective-C runtime are needed by MetalFxBridge.mm itself - the client
+	# is linked by the C++ driver, which does not add them for Objective-C code
+	target_link_libraries(vcmisdl3 PRIVATE
+		"-framework Foundation"
+		"-framework Metal"
+		"-weak_framework MetalFX"
+		objc
+	)
 endif()
 
 # NOTE: the sources here are still the unmodified SDL2 implementation - this is the
