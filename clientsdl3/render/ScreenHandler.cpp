@@ -1183,101 +1183,70 @@ void ScreenHandler::clearPresentedCanvas(GpuRenderLayer layer)
 	presentedCanvases.at(static_cast<size_t>(layer)) = PresentedCanvas{};
 }
 
-void ScreenHandler::recordFrameTimings(uint64_t frameStart, uint64_t composed, uint64_t presented)
+ScreenUpscaler * ScreenHandler::selectFrameScaler(const Point & framePixels, const SDL_FRect & windowArea)
 {
-	const double ticksPerMs = static_cast<double>(SDL_GetPerformanceFrequency()) / 1000.0;
-	FrameTimings & t = frameTimings;
+	if(screenUpscaler)
+		return screenUpscaler.get();
 
-	if(t.lastFrame != 0)
+	// Without a screen upscaler SDL shrinks the frame in one filtered draw, which skips source
+	// pixels past 2x. Only then is the frame routed off-screen, for multi-step downscaling.
+	if(progressiveDownscaling && (framePixels.x > windowArea.w * 2 || framePixels.y > windowArea.h * 2))
 	{
-		const double interval = (frameStart - t.lastFrame) / ticksPerMs;
-		t.intervalTotal += interval;
-		t.intervalMax = std::max(t.intervalMax, interval);
-		t.composeTotal += (composed - frameStart) / ticksPerMs;
-		t.presentTotal += (presented - composed) / ticksPerMs;
-		++t.frames;
+		if(!downscaler)
+		{
+			downscaler = std::make_unique<PlainScaler>(GpuResources::get().renderer());
+			downscaler->setProgressiveDownscaling(true);
+		}
+		return downscaler.get();
 	}
+
+	return nullptr;
+}
+
+void ScreenHandler::logScalingPath(const Point & framePixels, const SDL_FRect & windowArea, const ScreenUpscaler * scaler)
+{
+	const double factor = std::min(windowArea.w / framePixels.x, windowArea.h / framePixels.y);
+
+	std::string path;
+	if(factor > 1.001)
+		path = std::string("enlarged by ") + (scaler ? scaler->name() : "SDL bilinear");
+	else if(factor < 0.999)
+		path = std::string("shrunk by ") + (scaler ? std::string(scaler->name()) + (progressiveDownscaling ? ", multi-step" : "") : std::string("SDL, single step"));
 	else
-		t.windowStart = frameStart;
-	t.lastFrame = frameStart;
+		path = "drawn 1:1";
 
-	const double elapsed = (presented - t.windowStart) / ticksPerMs;
-	if(elapsed < 5000 || t.frames == 0)
-		return;
+	const std::string message = boost::str(boost::format("Frame %dx%d (interface %dx%d, scale x%d) -> window area %.0fx%.0f, factor %.2f: %s")
+		% framePixels.x % framePixels.y % getLogicalResolution().x % getLogicalResolution().y % getScalingFactor()
+		% windowArea.w % windowArea.h % factor % path);
 
-	const double fps = t.frames * 1000.0 / elapsed;
-	// only when frames are slow, so that a normal game does not fill the log
-	if(fps < 55 || t.intervalMax > 50)
+	if(message != lastLoggedScalingPath)
 	{
-		logGlobal->info("Frame timing: %.1f fps, frame avg %.1f ms / max %.1f ms; of which compose+scale %.2f ms, present (incl. GPU wait) %.2f ms, rest is game logic and drawing UI",
-			fps, t.intervalTotal / t.frames, t.intervalMax, t.composeTotal / t.frames, t.presentTotal / t.frames);
+		logGlobal->debug("%s", message);
+		lastLoggedScalingPath = message;
 	}
-
-	t = FrameTimings();
-	t.windowStart = presented;
-	t.lastFrame = frameStart;
 }
 
 void ScreenHandler::presentScreenTexture()
 {
-	const uint64_t frameStart = SDL_GetPerformanceCounter();
 	SDL_Renderer * renderer = GpuResources::get().renderer();
 
 	// a layer may still be bound from rendering into it
 	SDL_SetRenderTarget(renderer, nullptr);
 
-	{
-		GpuResources::get().processPendingTextureDestruction();
-	}
+	GpuResources::get().processPendingTextureDestruction();
 
-	// with an upscaler the frame is composed off-screen at the internal resolution, then upscaled
-	bool presented = false;
 	const Point framePixels = getLogicalResolution() * getScalingFactor();
-	ScreenUpscaler * scaler = screenUpscaler.get();
+	SDL_FRect windowArea;
+	SDL_GetRenderLogicalPresentationRect(renderer, &windowArea);
 
-	SDL_FRect area;
-	SDL_GetRenderLogicalPresentationRect(renderer, &area);
+	ScreenUpscaler * scaler = selectFrameScaler(framePixels, windowArea);
+	logScalingPath(framePixels, windowArea, scaler);
 
-	// Without a screen upscaler SDL shrinks the frame in one filtered draw, which skips source
-	// pixels past 2x. Only then is the frame routed off-screen, for multi-step downscaling.
-	if(!scaler && progressiveDownscaling)
+	// with a scaler the frame is composed off-screen at the internal resolution, then scaled
+	bool presented = false;
+	if(SDL_Texture * frame = scaler ? scaler->beginFrame(framePixels) : nullptr)
 	{
-		if(framePixels.x > area.w * 2 || framePixels.y > area.h * 2)
-		{
-			if(!downscaler)
-			{
-				downscaler = std::make_unique<PlainScaler>(renderer);
-				downscaler->setProgressiveDownscaling(true);
-			}
-			scaler = downscaler.get();
-		}
-	}
-
-	{
-		// which path draws the frame - logged once, and again whenever it changes
-		const double factor = std::min(area.w / framePixels.x, area.h / framePixels.y);
-		std::string path;
-		if(factor > 1.001)
-			path = std::string("enlarged by ") + (scaler ? scaler->name() : "SDL bilinear");
-		else if(factor < 0.999)
-			path = std::string("shrunk by ") + (scaler ? std::string(scaler->name()) + (progressiveDownscaling ? " (multi-step)" : "") : std::string("SDL, single step"));
-		else
-			path = "drawn 1:1, nothing to scale";
-
-		const std::string message = boost::str(boost::format("Frame %dx%d (interface %dx%d, xBRZ x%d) -> window area %.0fx%.0f, scale %.2f: %s")
-			% framePixels.x % framePixels.y % getLogicalResolution().x % getLogicalResolution().y % getScalingFactor()
-			% area.w % area.h % factor % path);
-		if(message != lastLoggedScalingPath)
-		{
-			logGlobal->info("%s", message);
-			lastLoggedScalingPath = message;
-		}
-	}
-
-	SDL_Texture * upscalerFrame = scaler ? scaler->beginFrame(framePixels) : nullptr;
-	if(upscalerFrame)
-	{
-		SDL_SetRenderTarget(renderer, upscalerFrame);
+		SDL_SetRenderTarget(renderer, frame);
 		composeFrame();
 		presented = scaler->present();
 		SDL_SetRenderTarget(renderer, nullptr);
@@ -1287,9 +1256,7 @@ void ScreenHandler::presentScreenTexture()
 		composeFrame();
 
 	ENGINE->cursor().render();
-	const uint64_t composed = SDL_GetPerformanceCounter();
 	SDL_RenderPresent(renderer);
-	recordFrameTimings(frameStart, composed, SDL_GetPerformanceCounter());
 }
 
 void ScreenHandler::composeFrame() const

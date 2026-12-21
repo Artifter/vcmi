@@ -19,6 +19,7 @@ struct SDL_Texture;
 struct SDL_Window;
 struct SDL_Renderer;
 struct SDL_Surface;
+struct SDL_FRect;
 
 enum class EUpscalingFilter
 {
@@ -87,22 +88,14 @@ class ScreenHandler final : public IScreenHandler
 	/// Downscaling filter "best": shrink in halving steps rather than in one filtered draw
 	bool progressiveDownscaling = false;
 
-	/// Last scaling path written to the log, so that it is only logged when it changes
+	/// Last scaling path written to the log
 	std::string lastLoggedScalingPath;
 
-	/// Frame timing gathered by presentScreenTexture() and logged periodically when frames are slow
-	struct FrameTimings
-	{
-		uint64_t windowStart = 0;
-		uint64_t lastFrame = 0;
-		int frames = 0;
-		double intervalTotal = 0;
-		double intervalMax = 0;
-		double composeTotal = 0;
-		double presentTotal = 0;
-	} frameTimings;
+	/// Scaler that draws this frame to the window, or null to let SDL scale it
+	ScreenUpscaler * selectFrameScaler(const Point & framePixels, const SDL_FRect & windowArea);
 
-	void recordFrameTimings(uint64_t frameStart, uint64_t composed, uint64_t presented);
+	/// Logs which path scales the frame to the window, whenever that changes
+	void logScalingPath(const Point & framePixels, const SDL_FRect & windowArea, const ScreenUpscaler * scaler);
 
 	/// False when the driver rasterizes on the CPU, where routing draws through render
 	/// targets is slower than blitting surfaces
