@@ -83,11 +83,11 @@ set(vcmisdl3_HEADERS
 )
 
 if(APPLE)
-	list(APPEND vcmisdl3_SRCS render/MetalFxUpscaler.mm)
-	list(APPEND vcmisdl3_HEADERS render/MetalFxUpscaler.h)
+	list(APPEND vcmisdl3_SRCS render/MetalFxUpscaler.cpp render/MetalFxBridge.mm)
+	list(APPEND vcmisdl3_HEADERS render/MetalFxUpscaler.h render/MetalFxBridge.h)
 	# outside the Xcode generator ARC is not on by default; the precompiled StdInc.h is built as
 	# plain C++, and clang refuses to use it for an Objective-C++ file
-	set_source_files_properties(render/MetalFxUpscaler.mm PROPERTIES
+	set_source_files_properties(render/MetalFxBridge.mm PROPERTIES
 		COMPILE_FLAGS "-fobjc-arc"
 		SKIP_PRECOMPILE_HEADERS ON
 	)
