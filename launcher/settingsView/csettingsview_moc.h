@@ -80,6 +80,7 @@ private slots:
 
 	void on_buttonIgnoreSslErrors_clicked(bool checked);
 	void on_comboBoxUpscalingFilter_currentIndexChanged(int index);
+	void on_comboBoxScreenUpscaler_currentIndexChanged(int index);
 	void on_spinBoxUpscalingFilterSharpness_valueChanged(double value);
 	void on_comboBoxDownscalingFilter_currentIndexChanged(int index);
 	void on_sliderMusicVolume_valueChanged(int value);
@@ -128,6 +129,8 @@ private:
 	bool handleHelpLabelResize(QLabel * label, const QEvent * event);
 	void updateSliderLabels();
 	void fillValidRenderers();
+	/// Enables the sharpness box when the chosen upscaling filter or screen upscaler sharpens
+	void updateSharpnessEnabled();
 	void fillValidResolutionsForScreen(int screenIndex);
 	void fillValidScalingRange();
 	QSize getPreferredRenderingResolution();

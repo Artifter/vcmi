@@ -1218,7 +1218,7 @@ Automatic is recommended when you do not need a specific visual style.</string>
                       </size>
                      </property>
                      <property name="toolTip">
-                      <string>Adjust sharpening for upscaling filters named + Sharpen.
+                      <string>Adjust sharpening for upscaling filters named + Sharpen and for the AMD FSR screen upscaler.
 
 Lower values produce stronger sharpening. Higher values produce a softer image.</string>
                      </property>
@@ -1288,6 +1288,76 @@ Smoother filters reduce jagged edges but may soften the image.</string>
                    </item>
                    <item>
                     <spacer name="horizontalSpacerDownscalingSecondaryColumn">
+                     <property name="orientation">
+                      <enum>Qt::Horizontal</enum>
+                     </property>
+                     <property name="sizeType">
+                      <enum>QSizePolicy::Fixed</enum>
+                     </property>
+                     <property name="sizeHint" stdset="0">
+                      <size>
+                       <width>126</width>
+                       <height>0</height>
+                      </size>
+                     </property>
+                    </spacer>
+                   </item>
+                  </layout>
+                 </item>
+                 <item row="4" column="0">
+                  <widget class="QLabel" name="labelScreenUpscaler">
+                    <property name="buddy">
+                     <cstring>comboBoxScreenUpscaler</cstring>
+                    </property>
+                   <property name="text">
+                    <string>Screen upscaler</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item row="4" column="1">
+                  <layout class="QHBoxLayout" name="horizontalLayoutScreenUpscaler" stretch="1,0">
+                   <property name="leftMargin">
+                    <number>1</number>
+                   </property>
+                   <item>
+                    <widget class="QComboBox" name="comboBoxScreenUpscaler">
+                     <property name="toolTip">
+                      <string>Select how the finished game image is enlarged to fill your window or screen.
+
+AMD FSR keeps edges sharp and adds adjustable sharpening. Apple MetalFX uses Apple's own upscaler on Macs and Apple devices that support it.
+
+Automatic uses MetalFX or FSR on Apple devices and bilinear filtering elsewhere.</string>
+                     </property>
+                     <property name="sizePolicy">
+                      <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                       <horstretch>0</horstretch>
+                       <verstretch>0</verstretch>
+                      </sizepolicy>
+                     </property>
+                     <item>
+                      <property name="text">
+                       <string>Automatic</string>
+                      </property>
+                     </item>
+                     <item>
+                      <property name="text">
+                       <string>Bilinear</string>
+                      </property>
+                     </item>
+                     <item>
+                      <property name="text">
+                       <string>AMD FSR 1.0</string>
+                      </property>
+                     </item>
+                     <item>
+                      <property name="text">
+                       <string>Apple MetalFX</string>
+                      </property>
+                     </item>
+                    </widget>
+                   </item>
+                   <item>
+                    <spacer name="horizontalSpacerScreenUpscalerSecondaryColumn">
                      <property name="orientation">
                       <enum>Qt::Horizontal</enum>
                      </property>

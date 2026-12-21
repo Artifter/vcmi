@@ -94,6 +94,14 @@ static constexpr std::array upscalingFilterTypes =
 	"xbrz4rcas"
 };
 
+static constexpr std::array screenUpscalerTypes =
+{
+	"auto",
+	"linear",
+	"fsr",
+	"metalfx" // last, so that it can be removed from the list on non-Apple systems
+};
+
 static constexpr std::array downscalingFilterTypes =
 {
 	"nearest",
@@ -303,7 +311,18 @@ void CSettingsView::loadSettings()
 	ui->comboBoxUpscalingFilter->setCurrentIndex(upscalingFilterIndex);
 
 	ui->spinBoxUpscalingFilterSharpness->setValue(settings["video"]["upscalingFilterSharpness"].Float());
-	ui->spinBoxUpscalingFilterSharpness->setEnabled(upscalingFilter.find("rcas") != std::string::npos);
+
+#ifndef VCMI_APPLE
+	// MetalFX only exists on Apple systems
+	ui->comboBoxScreenUpscaler->removeItem(vstd::find_pos(screenUpscalerTypes, std::string("metalfx")));
+#endif
+	std::string screenUpscaler = settings["video"]["screenUpscaler"].String();
+	int screenUpscalerIndex = vstd::find_pos(screenUpscalerTypes, screenUpscaler);
+	if(screenUpscalerIndex < 0 || screenUpscalerIndex >= ui->comboBoxScreenUpscaler->count())
+		screenUpscalerIndex = 0; // automatic
+	ui->comboBoxScreenUpscaler->setCurrentIndex(screenUpscalerIndex);
+
+	updateSharpnessEnabled();
 
 	std::string downscalingFilter = settings["video"]["downscalingFilter"].String();
 	int downscalingFilterIndex = vstd::find_pos(downscalingFilterTypes, downscalingFilter);
@@ -1326,7 +1345,27 @@ void CSettingsView::on_comboBoxUpscalingFilter_currentIndexChanged(int index)
 	Settings node = settings.write["video"]["upscalingFilter"];
 	node->String() = upscalingFilterTypes[index];
 
-	ui->spinBoxUpscalingFilterSharpness->setEnabled(std::string(upscalingFilterTypes[index]).find("rcas") != std::string::npos);
+	updateSharpnessEnabled();
+}
+
+void CSettingsView::on_comboBoxScreenUpscaler_currentIndexChanged(int index)
+{
+	if(index < 0 || index >= static_cast<int>(screenUpscalerTypes.size()))
+		return;
+
+	Settings node = settings.write["video"]["screenUpscaler"];
+	node->String() = screenUpscalerTypes[index];
+
+	updateSharpnessEnabled();
+}
+
+void CSettingsView::updateSharpnessEnabled()
+{
+	// the strength applies to the xBRZ "+ Sharpen" filters and to FSR's sharpening pass
+	const std::string upscalingFilter = settings["video"]["upscalingFilter"].String();
+	const std::string screenUpscaler = settings["video"]["screenUpscaler"].String();
+	const bool sharpening = upscalingFilter.find("rcas") != std::string::npos || screenUpscaler == "fsr";
+	ui->spinBoxUpscalingFilterSharpness->setEnabled(sharpening);
 }
 
 void CSettingsView::on_spinBoxUpscalingFilterSharpness_valueChanged(double value)
