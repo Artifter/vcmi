@@ -23,7 +23,8 @@ set(vcmisdl3_SRCS
 	render/Canvas.cpp
 	render/CanvasImage.cpp
 	render/GpuResources.cpp
-	render/GpuUpscaler.cpp
+	render/FsrUpscaler.cpp
+	render/ScreenUpscaler.cpp
 	render/CBitmapFont.cpp
 	render/CTrueTypeFont.cpp
 	render/CursorHardware.cpp
@@ -60,7 +61,8 @@ set(vcmisdl3_HEADERS
 	render/Canvas.h
 	render/CanvasImage.h
 	render/GpuResources.h
-	render/GpuUpscaler.h
+	render/FsrUpscaler.h
+	render/ScreenUpscaler.h
 	render/IImage.h
 	render/IScreenHandler.h
 	render/CBitmapFont.h
@@ -79,6 +81,13 @@ set(vcmisdl3_HEADERS
 	render/TextTextureCache.h
 	render/SDL_PixelAccess.h
 )
+
+if(APPLE)
+	list(APPEND vcmisdl3_SRCS render/MetalFxUpscaler.mm)
+	list(APPEND vcmisdl3_HEADERS render/MetalFxUpscaler.h)
+	# outside the Xcode generator ARC is not on by default
+	set_source_files_properties(render/MetalFxUpscaler.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+endif()
 
 assign_source_group(${vcmisdl3_SRCS} ${vcmisdl3_HEADERS})
 add_library(vcmisdl3 STATIC ${vcmisdl3_SRCS} ${vcmisdl3_HEADERS})
@@ -106,6 +115,11 @@ elseif(IOS)
 		"-framework CoreMedia"
 		"-framework VideoToolbox"
 	)
+endif()
+
+if(APPLE)
+	# MetalFX is weak-linked so that the client still starts on macOS 12 / iOS 15, which lack it
+	target_link_libraries(vcmisdl3 PRIVATE "-framework Metal" "-weak_framework MetalFX")
 endif()
 
 # NOTE: the sources here are still the unmodified SDL2 implementation - this is the

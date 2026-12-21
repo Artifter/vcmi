@@ -11,6 +11,10 @@
 #include "StdInc.h"
 #include "ScreenHandler.h"
 #include "GpuResources.h"
+#include "FsrUpscaler.h"
+#if defined(VCMI_APPLE)
+#	include "MetalFxUpscaler.h"
+#endif
 
 #include "SDL_Extensions.h"
 
@@ -462,15 +466,22 @@ void ScreenHandler::initializeWindow()
 
 	// create first available renderer if no preferred one is set
 	std::string preferredDriver = getPreferredRenderingDriver();
-	const bool wantsFsr = isFsrScreenUpscalerRequested();
+	const EScreenUpscaler wantedUpscaler = selectScreenUpscaler();
 
-	// Custom shaders - and with them FSR - only work on SDL's "gpu" render driver (SDL_GPU, which is
-	// Metal on macOS / iOS and Vulkan elsewhere), so prefer it unless the player chose a driver
-	if(wantsFsr && preferredDriver.empty())
+	// Each upscaler needs a specific render driver: FSR's custom shaders only work on SDL's "gpu"
+	// driver (SDL_GPU - Metal on macOS / iOS, Vulkan elsewhere), MetalFX needs SDL's native
+	// "metal" driver. Prefer that one unless the player chose a driver.
+	const char * upscalerDriver = nullptr;
+	if(wantedUpscaler == EScreenUpscaler::FSR)
+		upscalerDriver = "gpu";
+	if(wantedUpscaler == EScreenUpscaler::METALFX)
+		upscalerDriver = "metal";
+
+	if(upscalerDriver && preferredDriver.empty())
 	{
-		GpuResources::get().setRenderer(SDL_CreateRenderer(mainWindow, "gpu"));
+		GpuResources::get().setRenderer(SDL_CreateRenderer(mainWindow, upscalerDriver));
 		if(GpuResources::get().renderer() == nullptr)
-			logGlobal->warn("Failed to create the 'gpu' renderer needed for FSR, falling back to default: %s", SDL_GetError());
+			logGlobal->warn("Failed to create the '%s' renderer needed for the upscaler, falling back to default: %s", upscalerDriver, SDL_GetError());
 	}
 
 	if(GpuResources::get().renderer() == nullptr)
@@ -491,33 +502,54 @@ void ScreenHandler::initializeWindow()
 
 	logGlobal->info("Created renderer %s", SDL_GetRendererName(GpuResources::get().renderer()));
 
-	if(wantsFsr)
-		screenUpscaler.initialize(GpuResources::get().renderer(), getSharpeningStrength());
+	if(wantedUpscaler == EScreenUpscaler::FSR)
+		screenUpscaler = FsrUpscaler::create(GpuResources::get().renderer(), getSharpeningStrength());
+#if defined(VCMI_APPLE)
+	if(wantedUpscaler == EScreenUpscaler::METALFX)
+		screenUpscaler = MetalFxUpscaler::create(GpuResources::get().renderer());
+#endif
+
+	logGlobal->info("Screen upscaler: %s", screenUpscaler ? screenUpscaler->name() : "bilinear");
 }
 
-bool ScreenHandler::isFsrScreenUpscalerRequested() const
+ScreenHandler::EScreenUpscaler ScreenHandler::selectScreenUpscaler() const
 {
-	// custom shaders in SDL_Renderer arrived in SDL 3.4 - both the headers and the library must have them
-#if !SDL_VERSION_ATLEAST(3, 4, 0)
-	return false;
-#endif
-	if(SDL_GetVersion() < SDL_VERSIONNUM(3, 4, 0))
-		return false;
-
 	const std::string mode = settings["video"]["screenUpscaler"].String();
 
-	if(mode == "fsr")
-		return true;
-	if(mode == "linear")
-		return false;
-
-	// auto: Apple GPUs run the two FSR passes comfortably even at 5K, and Retina displays are
-	// where the gap between the game's resolution and the window's is largest
-#if defined(VCMI_APPLE)
-	return true;
-#else
-	return false;
+	// custom shaders in SDL_Renderer arrived in SDL 3.4 - both the headers and the library must have them
+	bool fsrAvailable = SDL_GetVersion() >= SDL_VERSIONNUM(3, 4, 0);
+#if !SDL_VERSION_ATLEAST(3, 4, 0)
+	fsrAvailable = false;
 #endif
+
+	bool metalFxAvailable = false;
+#if defined(VCMI_APPLE)
+	metalFxAvailable = MetalFxUpscaler::isSupported();
+#endif
+
+	if(mode == "linear")
+		return EScreenUpscaler::LINEAR;
+
+	if(mode == "fsr")
+		return fsrAvailable ? EScreenUpscaler::FSR : EScreenUpscaler::LINEAR;
+
+	if(mode == "metalfx")
+	{
+		if(metalFxAvailable)
+			return EScreenUpscaler::METALFX;
+		logGlobal->warn("MetalFX is not available on this system, using FSR / bilinear instead");
+		return fsrAvailable ? EScreenUpscaler::FSR : EScreenUpscaler::LINEAR;
+	}
+
+	// auto: Retina displays are where the gap between the game's resolution and the window's is
+	// largest - use Apple's own scaler there, FSR on Macs too old for it
+#if defined(VCMI_APPLE)
+	if(metalFxAvailable)
+		return EScreenUpscaler::METALFX;
+	if(fsrAvailable)
+		return EScreenUpscaler::FSR;
+#endif
+	return EScreenUpscaler::LINEAR;
 }
 
 EUpscalingFilter ScreenHandler::loadUpscalingFilter() const
@@ -930,7 +962,7 @@ void ScreenHandler::destroyWindow()
 	if(nullptr != GpuResources::get().renderer())
 	{
 		presentedCanvases = {};
-		screenUpscaler.destroy();
+		screenUpscaler.reset();
 		GpuResources::get().destroyRenderer();
 	}
 
@@ -1121,13 +1153,14 @@ void ScreenHandler::presentScreenTexture()
 		GpuResources::get().processPendingTextureDestruction();
 	}
 
-	// with FSR the frame is composed off-screen at the internal resolution, then upscaled
+	// with an upscaler the frame is composed off-screen at the internal resolution, then upscaled
 	bool presented = false;
-	if(SDL_Texture * fsrFrame = screenUpscaler.beginFrame(getLogicalResolution() * getScalingFactor()))
+	SDL_Texture * upscalerFrame = screenUpscaler ? screenUpscaler->beginFrame(getLogicalResolution() * getScalingFactor()) : nullptr;
+	if(upscalerFrame)
 	{
-		SDL_SetRenderTarget(renderer, fsrFrame);
+		SDL_SetRenderTarget(renderer, upscalerFrame);
 		composeFrame();
-		presented = screenUpscaler.present();
+		presented = screenUpscaler->present();
 		SDL_SetRenderTarget(renderer, nullptr);
 	}
 
