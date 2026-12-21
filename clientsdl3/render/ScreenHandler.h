@@ -32,6 +32,9 @@ enum class EUpscalingFilter
 	XBRZ_3_RCAS,
 	XBRZ_4,
 	XBRZ_4_RCAS,
+	PIXEL_2, // nearest-neighbour: art keeps its crisp pixels, while text and UI render at full resolution
+	PIXEL_3,
+	PIXEL_4,
 	// NOTE: xbrz also provides x5 and x6 filters, but those would require high-end gaming PC's due to huge memory usage with no visible gain
 };
 
@@ -190,6 +193,7 @@ public:
 	int getScalingFactor() const final;
 
 	bool isSharpeningEnabled() const final;
+	bool isPixelArtScaling() const final;
 
 	float getSharpeningStrength() const final;
 

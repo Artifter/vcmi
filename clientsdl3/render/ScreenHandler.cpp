@@ -182,11 +182,14 @@ int ScreenHandler::getScalingFactor() const
 	{
 		case EUpscalingFilter::NONE: return 1;
 		case EUpscalingFilter::XBRZ_2:
-		case EUpscalingFilter::XBRZ_2_RCAS: return 2;
+		case EUpscalingFilter::XBRZ_2_RCAS:
+		case EUpscalingFilter::PIXEL_2: return 2;
 		case EUpscalingFilter::XBRZ_3:
-		case EUpscalingFilter::XBRZ_3_RCAS: return 3;
+		case EUpscalingFilter::XBRZ_3_RCAS:
+		case EUpscalingFilter::PIXEL_3: return 3;
 		case EUpscalingFilter::XBRZ_4:
-		case EUpscalingFilter::XBRZ_4_RCAS: return 4;
+		case EUpscalingFilter::XBRZ_4_RCAS:
+		case EUpscalingFilter::PIXEL_4: return 4;
 	}
 
 	throw std::runtime_error("invalid upscaling filter");
@@ -203,6 +206,13 @@ bool ScreenHandler::isSharpeningEnabled() const
 		default:
 			return false;
 	}
+}
+
+bool ScreenHandler::isPixelArtScaling() const
+{
+	return upscalingFilter == EUpscalingFilter::PIXEL_2
+		|| upscalingFilter == EUpscalingFilter::PIXEL_3
+		|| upscalingFilter == EUpscalingFilter::PIXEL_4;
 }
 
 float ScreenHandler::getSharpeningStrength() const
@@ -582,7 +592,10 @@ EUpscalingFilter ScreenHandler::loadUpscalingFilter() const
 		{"xbrz3", EUpscalingFilter::XBRZ_3 },
 		{"xbrz3rcas", EUpscalingFilter::XBRZ_3_RCAS },
 		{"xbrz4", EUpscalingFilter::XBRZ_4 },
-		{"xbrz4rcas", EUpscalingFilter::XBRZ_4_RCAS }
+		{"xbrz4rcas", EUpscalingFilter::XBRZ_4_RCAS },
+		{"pixel2", EUpscalingFilter::PIXEL_2 },
+		{"pixel3", EUpscalingFilter::PIXEL_3 },
+		{"pixel4", EUpscalingFilter::PIXEL_4 }
 	};
 
 	auto filterName = settings["video"]["upscalingFilter"].String();
