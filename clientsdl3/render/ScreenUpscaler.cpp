@@ -77,10 +77,13 @@ bool ScreenUpscaler::present()
 	if(outputSize.x <= 0 || outputSize.y <= 0)
 		return false;
 
-	// these are upscalers - when not enlarging, plain filtering is just as good
+	// these are upscalers - when the frame is shrunk instead (e.g. xBRZ enlarged it past the
+	// window), draw it with the player's downscaling filter, which is the renderer's default
 	if(outputSize.x <= frameSize.x && outputSize.y <= frameSize.y)
 	{
-		SDL_SetTextureScaleMode(frameTexture, SDL_SCALEMODE_LINEAR);
+		SDL_ScaleMode downscaleMode = SDL_SCALEMODE_LINEAR;
+		SDL_GetDefaultTextureScaleMode(renderer, &downscaleMode);
+		SDL_SetTextureScaleMode(frameTexture, downscaleMode);
 		SDL_RenderTexture(renderer, frameTexture, nullptr, nullptr);
 		SDL_SetTextureScaleMode(frameTexture, SDL_SCALEMODE_NEAREST);
 		return true;
