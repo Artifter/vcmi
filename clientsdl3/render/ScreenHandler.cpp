@@ -225,6 +225,15 @@ Point ScreenHandler::getRenderResolution() const
 	// not the "current" size - that one reports the letterboxed logical area, not the window
 	SDL_GetRenderOutputSize(renderer, &result.x, &result.y);
 
+#if defined(VCMI_APPLE) && !defined(VCMI_MOBILE)
+	// The window renders at full Retina pixels, but interface scaling, the saved window size and
+	// the resolution shown to the player all work in points, as they did before high pixel density
+	// was enabled. The extra pixels are only used when the frame is scaled to the window.
+	const float density = mainWindow ? SDL_GetWindowPixelDensity(mainWindow) : 1.0f;
+	if(density > 1.0f)
+		result = Point(static_cast<int>(std::lround(result.x / density)), static_cast<int>(std::lround(result.y / density)));
+#endif
+
 	return result;
 }
 
@@ -672,6 +681,13 @@ SDL_Window * ScreenHandler::createWindowImpl(Point dimensions, uint64_t flags, b
 		else
 			dimensions = heroes3Resolution;
 	}
+
+#if defined(VCMI_APPLE) && !defined(VCMI_MOBILE)
+	// Without this, macOS gives the window a backbuffer at half the Retina resolution and blows
+	// the result up 2x with its own filtering - blurring every frame, whatever the upscaler.
+	// Layout stays in points (see getRenderResolution), so the interface keeps its size.
+	flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#endif
 
 	SDL_PropertiesID properties = SDL_CreateProperties();
 	SDL_SetStringProperty(properties, SDL_PROP_WINDOW_CREATE_TITLE_STRING, GameConstants::VCMI_PROJECT_NAME_VERSIONED);
