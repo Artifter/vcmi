@@ -1170,8 +1170,44 @@ void ScreenHandler::clearPresentedCanvas(GpuRenderLayer layer)
 	presentedCanvases.at(static_cast<size_t>(layer)) = PresentedCanvas{};
 }
 
+void ScreenHandler::recordFrameTimings(uint64_t frameStart, uint64_t composed, uint64_t presented)
+{
+	const double ticksPerMs = static_cast<double>(SDL_GetPerformanceFrequency()) / 1000.0;
+	FrameTimings & t = frameTimings;
+
+	if(t.lastFrame != 0)
+	{
+		const double interval = (frameStart - t.lastFrame) / ticksPerMs;
+		t.intervalTotal += interval;
+		t.intervalMax = std::max(t.intervalMax, interval);
+		t.composeTotal += (composed - frameStart) / ticksPerMs;
+		t.presentTotal += (presented - composed) / ticksPerMs;
+		++t.frames;
+	}
+	else
+		t.windowStart = frameStart;
+	t.lastFrame = frameStart;
+
+	const double elapsed = (presented - t.windowStart) / ticksPerMs;
+	if(elapsed < 5000 || t.frames == 0)
+		return;
+
+	const double fps = t.frames * 1000.0 / elapsed;
+	// only when frames are slow, so that a normal game does not fill the log
+	if(fps < 55 || t.intervalMax > 50)
+	{
+		logGlobal->info("Frame timing: %.1f fps, frame avg %.1f ms / max %.1f ms; of which compose+scale %.2f ms, present (incl. GPU wait) %.2f ms, rest is game logic and drawing UI",
+			fps, t.intervalTotal / t.frames, t.intervalMax, t.composeTotal / t.frames, t.presentTotal / t.frames);
+	}
+
+	t = FrameTimings();
+	t.windowStart = presented;
+	t.lastFrame = frameStart;
+}
+
 void ScreenHandler::presentScreenTexture()
 {
+	const uint64_t frameStart = SDL_GetPerformanceCounter();
 	SDL_Renderer * renderer = GpuResources::get().renderer();
 
 	// a layer may still be bound from rendering into it
@@ -1238,7 +1274,9 @@ void ScreenHandler::presentScreenTexture()
 		composeFrame();
 
 	ENGINE->cursor().render();
+	const uint64_t composed = SDL_GetPerformanceCounter();
 	SDL_RenderPresent(renderer);
+	recordFrameTimings(frameStart, composed, SDL_GetPerformanceCounter());
 }
 
 void ScreenHandler::composeFrame() const

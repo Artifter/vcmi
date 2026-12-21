@@ -87,6 +87,20 @@ class ScreenHandler final : public IScreenHandler
 	/// Last scaling path written to the log, so that it is only logged when it changes
 	std::string lastLoggedScalingPath;
 
+	/// Frame timing gathered by presentScreenTexture() and logged periodically when frames are slow
+	struct FrameTimings
+	{
+		uint64_t windowStart = 0;
+		uint64_t lastFrame = 0;
+		int frames = 0;
+		double intervalTotal = 0;
+		double intervalMax = 0;
+		double composeTotal = 0;
+		double presentTotal = 0;
+	} frameTimings;
+
+	void recordFrameTimings(uint64_t frameStart, uint64_t composed, uint64_t presented);
+
 	/// False when the driver rasterizes on the CPU, where routing draws through render
 	/// targets is slower than blitting surfaces
 	bool gpuRenderingSupported = false;
