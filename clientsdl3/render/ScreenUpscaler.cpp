@@ -24,6 +24,8 @@ ScreenUpscaler::~ScreenUpscaler()
 		SDL_DestroyTexture(frameTexture);
 	if(upscaledTexture)
 		SDL_DestroyTexture(upscaledTexture);
+	for(auto & step : halvingChain)
+		SDL_DestroyTexture(step.first);
 }
 
 bool ScreenUpscaler::ensureTexture(SDL_Texture *& texture, Point & currentSize, const Point & requiredSize)
@@ -56,6 +58,47 @@ SDL_Texture * ScreenUpscaler::beginFrame(const Point & internalResolution)
 	return frameTexture;
 }
 
+void ScreenUpscaler::downscaleToWindow(const Point & outputSize)
+{
+	SDL_Texture * current = frameTexture;
+	Point currentSize = frameSize;
+
+	if(progressiveDownscaling)
+	{
+		// Halve while more than 2x remains. Linear sampling at the centre of a half-size target's
+		// pixel lands on the corner of a 2x2 source block, so each step is an exact box average.
+		size_t step = 0;
+		while(currentSize.x > outputSize.x * 2 || currentSize.y > outputSize.y * 2)
+		{
+			const Point half(std::max(outputSize.x, (currentSize.x + 1) / 2), std::max(outputSize.y, (currentSize.y + 1) / 2));
+
+			if(step == halvingChain.size())
+				halvingChain.emplace_back(nullptr, Point());
+
+			auto & [texture, size] = halvingChain[step];
+			if(!ensureTexture(texture, size, half))
+				break;
+			SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
+
+			SDL_SetTextureScaleMode(current, SDL_SCALEMODE_LINEAR);
+			SDL_SetRenderTarget(renderer, texture);
+			SDL_RenderTexture(renderer, current, nullptr, nullptr);
+
+			current = texture;
+			currentSize = half;
+			++step;
+		}
+		SDL_SetRenderTarget(renderer, nullptr);
+	}
+
+	// the final (or only) step uses the player's downscaling filter, the renderer's default
+	SDL_ScaleMode downscaleMode = SDL_SCALEMODE_LINEAR;
+	SDL_GetDefaultTextureScaleMode(renderer, &downscaleMode);
+	SDL_SetTextureScaleMode(current, downscaleMode);
+	SDL_RenderTexture(renderer, current, nullptr, nullptr);
+	SDL_SetTextureScaleMode(frameTexture, SDL_SCALEMODE_NEAREST);
+}
+
 void ScreenUpscaler::drawToWindow(SDL_Texture * upscaled, const Point &)
 {
 	SDL_RenderTexture(renderer, upscaled, nullptr, nullptr);
@@ -77,15 +120,10 @@ bool ScreenUpscaler::present()
 	if(outputSize.x <= 0 || outputSize.y <= 0)
 		return false;
 
-	// these are upscalers - when the frame is shrunk instead (e.g. xBRZ enlarged it past the
-	// window), draw it with the player's downscaling filter, which is the renderer's default
+	// these are upscalers - the frame may be shrunk instead (e.g. xBRZ enlarged it past the window)
 	if(outputSize.x <= frameSize.x && outputSize.y <= frameSize.y)
 	{
-		SDL_ScaleMode downscaleMode = SDL_SCALEMODE_LINEAR;
-		SDL_GetDefaultTextureScaleMode(renderer, &downscaleMode);
-		SDL_SetTextureScaleMode(frameTexture, downscaleMode);
-		SDL_RenderTexture(renderer, frameTexture, nullptr, nullptr);
-		SDL_SetTextureScaleMode(frameTexture, SDL_SCALEMODE_NEAREST);
+		downscaleToWindow(outputSize);
 		return true;
 	}
 

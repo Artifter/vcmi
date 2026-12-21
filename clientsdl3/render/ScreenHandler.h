@@ -77,6 +77,16 @@ class ScreenHandler final : public IScreenHandler
 	/// Null means SDL's own bilinear stretch.
 	std::unique_ptr<ScreenUpscaler> screenUpscaler;
 
+	/// With no screen upscaler: used only on frames that must be shrunk by more than 2x, to get
+	/// multi-step downscaling. Created on first use.
+	std::unique_ptr<ScreenUpscaler> downscaler;
+
+	/// Downscaling filter "best": shrink in halving steps rather than in one filtered draw
+	bool progressiveDownscaling = false;
+
+	/// Last scaling path written to the log, so that it is only logged when it changes
+	std::string lastLoggedScalingPath;
+
 	/// False when the driver rasterizes on the CPU, where routing draws through render
 	/// targets is slower than blitting surfaces
 	bool gpuRenderingSupported = false;

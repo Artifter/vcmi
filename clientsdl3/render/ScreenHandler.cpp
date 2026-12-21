@@ -13,6 +13,7 @@
 #include "GpuResources.h"
 #include "FsrUpscaler.h"
 #include "SharpPixelsUpscaler.h"
+#include "PlainScaler.h"
 #if defined(VCMI_APPLE)
 #	include "MetalFxUpscaler.h"
 #endif
@@ -512,6 +513,9 @@ void ScreenHandler::initializeWindow()
 		screenUpscaler = MetalFxUpscaler::create(GpuResources::get().renderer());
 #endif
 
+	if(screenUpscaler)
+		screenUpscaler->setProgressiveDownscaling(progressiveDownscaling);
+
 	logGlobal->info("Screen upscaler: %s", screenUpscaler ? screenUpscaler->name() : "bilinear");
 }
 
@@ -618,6 +622,7 @@ void ScreenHandler::selectDownscalingFilter()
 	auto scaleMode = scaleModes.count(filterName) ? scaleModes.at(filterName) : SDL_SCALEMODE_LINEAR;
 
 	SDL_SetDefaultTextureScaleMode(GpuResources::get().renderer(), scaleMode);
+	progressiveDownscaling = filterName == "best";
 	logGlobal->debug("Selected downscaling filter %s", filterName);
 }
 
@@ -969,6 +974,7 @@ void ScreenHandler::destroyWindow()
 	{
 		presentedCanvases = {};
 		screenUpscaler.reset();
+		downscaler.reset();
 		GpuResources::get().destroyRenderer();
 	}
 
@@ -1161,12 +1167,54 @@ void ScreenHandler::presentScreenTexture()
 
 	// with an upscaler the frame is composed off-screen at the internal resolution, then upscaled
 	bool presented = false;
-	SDL_Texture * upscalerFrame = screenUpscaler ? screenUpscaler->beginFrame(getLogicalResolution() * getScalingFactor()) : nullptr;
+	const Point framePixels = getLogicalResolution() * getScalingFactor();
+	ScreenUpscaler * scaler = screenUpscaler.get();
+
+	SDL_FRect area;
+	SDL_GetRenderLogicalPresentationRect(renderer, &area);
+
+	// Without a screen upscaler SDL shrinks the frame in one filtered draw, which skips source
+	// pixels past 2x. Only then is the frame routed off-screen, for multi-step downscaling.
+	if(!scaler && progressiveDownscaling)
+	{
+		if(framePixels.x > area.w * 2 || framePixels.y > area.h * 2)
+		{
+			if(!downscaler)
+			{
+				downscaler = std::make_unique<PlainScaler>(renderer);
+				downscaler->setProgressiveDownscaling(true);
+			}
+			scaler = downscaler.get();
+		}
+	}
+
+	{
+		// which path draws the frame - logged once, and again whenever it changes
+		const double factor = std::min(area.w / framePixels.x, area.h / framePixels.y);
+		std::string path;
+		if(factor > 1.001)
+			path = std::string("enlarged by ") + (scaler ? scaler->name() : "SDL bilinear");
+		else if(factor < 0.999)
+			path = std::string("shrunk by ") + (scaler ? std::string(scaler->name()) + (progressiveDownscaling ? " (multi-step)" : "") : std::string("SDL, single step"));
+		else
+			path = "drawn 1:1, nothing to scale";
+
+		const std::string message = boost::str(boost::format("Frame %dx%d (interface %dx%d, xBRZ x%d) -> window area %.0fx%.0f, scale %.2f: %s")
+			% framePixels.x % framePixels.y % getLogicalResolution().x % getLogicalResolution().y % getScalingFactor()
+			% area.w % area.h % factor % path);
+		if(message != lastLoggedScalingPath)
+		{
+			logGlobal->info("%s", message);
+			lastLoggedScalingPath = message;
+		}
+	}
+
+	SDL_Texture * upscalerFrame = scaler ? scaler->beginFrame(framePixels) : nullptr;
 	if(upscalerFrame)
 	{
 		SDL_SetRenderTarget(renderer, upscalerFrame);
 		composeFrame();
-		presented = screenUpscaler->present();
+		presented = scaler->present();
 		SDL_SetRenderTarget(renderer, nullptr);
 	}
 

@@ -25,6 +25,7 @@ set(vcmisdl3_SRCS
 	render/GpuResources.cpp
 	render/FsrUpscaler.cpp
 	render/ScreenUpscaler.cpp
+	render/PlainScaler.cpp
 	render/SharpPixelsUpscaler.cpp
 	render/CBitmapFont.cpp
 	render/CTrueTypeFont.cpp
@@ -64,6 +65,7 @@ set(vcmisdl3_HEADERS
 	render/GpuResources.h
 	render/FsrUpscaler.h
 	render/ScreenUpscaler.h
+	render/PlainScaler.h
 	render/SharpPixelsUpscaler.h
 	render/IImage.h
 	render/IScreenHandler.h

@@ -1261,7 +1261,7 @@ Lower values produce stronger sharpening. Higher values produce a softer image.<
                      <property name="toolTip">
                       <string>Select how the game image is reduced when it is larger than the output resolution.
 
-Smoother filters reduce jagged edges but may soften the image.</string>
+Smoother filters reduce jagged edges but may soften the image. Automatic shrinks large reductions in several steps, which keeps fine detail clean.</string>
                      </property>
                      <property name="sizePolicy">
                       <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
@@ -1281,7 +1281,7 @@ Smoother filters reduce jagged edges but may soften the image.</string>
                      </item>
                      <item>
                       <property name="text">
-                       <string>Automatic (linear)</string>
+                       <string>Automatic (best)</string>
                       </property>
                      </item>
                     </widget>

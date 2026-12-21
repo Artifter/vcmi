@@ -28,7 +28,14 @@ class ScreenUpscaler
 	SDL_Texture * upscaledTexture = nullptr;
 	Point upscaledSize;
 
+	/// Intermediate targets for multi-step downscaling, each half the size of the previous one
+	std::vector<std::pair<SDL_Texture *, Point>> halvingChain;
+	bool progressiveDownscaling = false;
+
 	bool ensureTexture(SDL_Texture *& texture, Point & currentSize, const Point & requiredSize);
+
+	/// Draws the frame onto the window, which is smaller than it
+	void downscaleToWindow(const Point & outputSize);
 
 protected:
 	SDL_Renderer * renderer = nullptr;
@@ -47,6 +54,10 @@ public:
 
 	/// Short human-readable name for logs
 	virtual const char * name() const = 0;
+
+	/// When the frame is shrunk by more than 2x, halve it in steps (each one an exact 2x2 average)
+	/// before the final filtered draw, instead of a single filtered draw that skips source pixels
+	void setProgressiveDownscaling(bool enabled) { progressiveDownscaling = enabled; }
 
 	/// Render target to compose the frame into, of the given size. Null on failure.
 	SDL_Texture * beginFrame(const Point & internalResolution);
