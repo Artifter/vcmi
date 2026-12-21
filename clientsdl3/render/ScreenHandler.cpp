@@ -462,7 +462,19 @@ void ScreenHandler::initializeWindow()
 
 	// create first available renderer if no preferred one is set
 	std::string preferredDriver = getPreferredRenderingDriver();
-	GpuResources::get().setRenderer(SDL_CreateRenderer(mainWindow, preferredDriver.empty() ? nullptr : preferredDriver.c_str()));
+	const bool wantsFsr = isFsrScreenUpscalerRequested();
+
+	// Custom shaders - and with them FSR - only work on SDL's "gpu" render driver (SDL_GPU, which is
+	// Metal on macOS / iOS and Vulkan elsewhere), so prefer it unless the player chose a driver
+	if(wantsFsr && preferredDriver.empty())
+	{
+		GpuResources::get().setRenderer(SDL_CreateRenderer(mainWindow, "gpu"));
+		if(GpuResources::get().renderer() == nullptr)
+			logGlobal->warn("Failed to create the 'gpu' renderer needed for FSR, falling back to default: %s", SDL_GetError());
+	}
+
+	if(GpuResources::get().renderer() == nullptr)
+		GpuResources::get().setRenderer(SDL_CreateRenderer(mainWindow, preferredDriver.empty() ? nullptr : preferredDriver.c_str()));
 
 	if(GpuResources::get().renderer() == nullptr)
 	{
@@ -478,6 +490,34 @@ void ScreenHandler::initializeWindow()
 	selectDownscalingFilter();
 
 	logGlobal->info("Created renderer %s", SDL_GetRendererName(GpuResources::get().renderer()));
+
+	if(wantsFsr)
+		screenUpscaler.initialize(GpuResources::get().renderer(), getSharpeningStrength());
+}
+
+bool ScreenHandler::isFsrScreenUpscalerRequested() const
+{
+	// custom shaders in SDL_Renderer arrived in SDL 3.4 - both the headers and the library must have them
+#if !SDL_VERSION_ATLEAST(3, 4, 0)
+	return false;
+#endif
+	if(SDL_GetVersion() < SDL_VERSIONNUM(3, 4, 0))
+		return false;
+
+	const std::string mode = settings["video"]["screenUpscaler"].String();
+
+	if(mode == "fsr")
+		return true;
+	if(mode == "linear")
+		return false;
+
+	// auto: Apple GPUs run the two FSR passes comfortably even at 5K, and Retina displays are
+	// where the gap between the game's resolution and the window's is largest
+#if defined(VCMI_APPLE)
+	return true;
+#else
+	return false;
+#endif
 }
 
 EUpscalingFilter ScreenHandler::loadUpscalingFilter() const
@@ -890,6 +930,7 @@ void ScreenHandler::destroyWindow()
 	if(nullptr != GpuResources::get().renderer())
 	{
 		presentedCanvases = {};
+		screenUpscaler.destroy();
 		GpuResources::get().destroyRenderer();
 	}
 
@@ -1080,7 +1121,19 @@ void ScreenHandler::presentScreenTexture()
 		GpuResources::get().processPendingTextureDestruction();
 	}
 
-	composeFrame();
+	// with FSR the frame is composed off-screen at the internal resolution, then upscaled
+	bool presented = false;
+	if(SDL_Texture * fsrFrame = screenUpscaler.beginFrame(getLogicalResolution() * getScalingFactor()))
+	{
+		SDL_SetRenderTarget(renderer, fsrFrame);
+		composeFrame();
+		presented = screenUpscaler.present();
+		SDL_SetRenderTarget(renderer, nullptr);
+	}
+
+	if(!presented)
+		composeFrame();
+
 	ENGINE->cursor().render();
 	SDL_RenderPresent(renderer);
 }

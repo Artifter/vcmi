@@ -209,6 +209,7 @@
 				"fontScalingFactor",
 				"upscalingFilter",
 				"upscalingFilterSharpness",
+				"screenUpscaler",
 				"fontUpscalingFilter",
 				"downscalingFilter",
 				"allowPortrait",
@@ -310,7 +311,13 @@
 				"upscalingFilterSharpness" : {
 					"type" : "number",
 					"default" : 0.2,
-					"description" : "Sharpen strength for upscaling filters that support it (currently AMD FSR RCAS, used by the *rcas filters); 0 is strongest, higher values are weaker"
+					"description" : "Sharpen strength for upscaling filters that support it (AMD FSR RCAS, used by the *rcas filters and the fsr screenUpscaler); 0 is strongest, higher values are weaker"
+				},
+				"screenUpscaler" : {
+					"type" : "string",
+					"enum" : [ "auto", "linear", "fsr" ],
+					"default" : "auto",
+					"description" : "How the final frame is scaled to the window. 'fsr' uses AMD FidelityFX Super Resolution 1.0 (EASU upscale + RCAS sharpen, strength from upscalingFilterSharpness) on the GPU; it needs SDL 3.4+ and selects SDL's 'gpu' renderer (Metal on macOS, Vulkan elsewhere). 'auto' uses fsr on macOS / iOS and linear elsewhere"
 				},
 				"downscalingFilter" : {
 					"type" : "string",

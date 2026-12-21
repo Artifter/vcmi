@@ -13,6 +13,7 @@
 #include "lib/CConfigHandler.h"
 #include "lib/Point.h"
 #include "IScreenHandler.h"
+#include "GpuUpscaler.h"
 
 struct SDL_Texture;
 struct SDL_Window;
@@ -72,6 +73,9 @@ class ScreenHandler final : public IScreenHandler
 	EUpscalingFilter upscalingFilter = EUpscalingFilter::AUTO;
 	ColorScheme colorScheme = ColorScheme::NONE;
 
+	/// FSR pass that scales the finished frame to the window, if enabled and supported
+	GpuUpscaler screenUpscaler;
+
 	/// False when the driver rasterizes on the CPU, where routing draws through render
 	/// targets is slower than blitting surfaces
 	bool gpuRenderingSupported = false;
@@ -124,6 +128,9 @@ class ScreenHandler final : public IScreenHandler
 	void validateSettings();
 
 	EUpscalingFilter loadUpscalingFilter() const;
+
+	/// Whether the player wants the frame scaled to the window with FSR instead of bilinear
+	bool isFsrScreenUpscalerRequested() const;
 
 	void selectDownscalingFilter();
 	void selectUpscalingFilter();
