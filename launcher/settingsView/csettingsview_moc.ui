@@ -1324,7 +1324,7 @@ Smoother filters reduce jagged edges but may soften the image.</string>
                      <property name="toolTip">
                       <string>Select how the finished game image is enlarged to fill your window or screen.
 
-AMD FSR keeps edges sharp and adds adjustable sharpening. Apple MetalFX uses Apple's own upscaler on Macs and Apple devices that support it.
+Sharp pixels keeps the original pixel art crisp. AMD FSR keeps edges sharp and adds adjustable sharpening. Apple MetalFX uses Apple's own upscaler on Macs and Apple devices that support it.
 
 Automatic uses MetalFX or FSR on Apple devices and bilinear filtering elsewhere.</string>
                      </property>
@@ -1342,6 +1342,11 @@ Automatic uses MetalFX or FSR on Apple devices and bilinear filtering elsewhere.
                      <item>
                       <property name="text">
                        <string>Bilinear</string>
+                      </property>
+                     </item>
+                     <item>
+                      <property name="text">
+                       <string>Sharp pixels</string>
                       </property>
                      </item>
                      <item>

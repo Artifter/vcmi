@@ -133,6 +133,7 @@ class ScreenHandler final : public IScreenHandler
 	enum class EScreenUpscaler
 	{
 		LINEAR,
+		SHARP_PIXELS,
 		FSR,
 		METALFX
 	};

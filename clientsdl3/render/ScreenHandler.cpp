@@ -12,6 +12,7 @@
 #include "ScreenHandler.h"
 #include "GpuResources.h"
 #include "FsrUpscaler.h"
+#include "SharpPixelsUpscaler.h"
 #if defined(VCMI_APPLE)
 #	include "MetalFxUpscaler.h"
 #endif
@@ -502,6 +503,8 @@ void ScreenHandler::initializeWindow()
 
 	logGlobal->info("Created renderer %s", SDL_GetRendererName(GpuResources::get().renderer()));
 
+	if(wantedUpscaler == EScreenUpscaler::SHARP_PIXELS)
+		screenUpscaler = SharpPixelsUpscaler::create(GpuResources::get().renderer());
 	if(wantedUpscaler == EScreenUpscaler::FSR)
 		screenUpscaler = FsrUpscaler::create(GpuResources::get().renderer(), getSharpeningStrength());
 #if defined(VCMI_APPLE)
@@ -529,6 +532,9 @@ ScreenHandler::EScreenUpscaler ScreenHandler::selectScreenUpscaler() const
 
 	if(mode == "linear")
 		return EScreenUpscaler::LINEAR;
+
+	if(mode == "sharp")
+		return EScreenUpscaler::SHARP_PIXELS;
 
 	if(mode == "fsr")
 		return fsrAvailable ? EScreenUpscaler::FSR : EScreenUpscaler::LINEAR;

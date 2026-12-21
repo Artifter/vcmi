@@ -315,9 +315,9 @@
 				},
 				"screenUpscaler" : {
 					"type" : "string",
-					"enum" : [ "auto", "linear", "fsr", "metalfx" ],
+					"enum" : [ "auto", "linear", "sharp", "fsr", "metalfx" ],
 					"default" : "auto",
-					"description" : "How the final frame is scaled to the window. 'fsr' uses AMD FidelityFX Super Resolution 1.0 (EASU upscale + RCAS sharpen, strength from upscalingFilterSharpness) on the GPU; it needs SDL 3.4+ and selects SDL's 'gpu' renderer (Metal on macOS, Vulkan elsewhere). 'metalfx' uses Apple's MetalFX spatial scaler with SDL's 'metal' renderer (macOS 13+ / iOS 16+). 'auto' picks metalfx on Apple systems that support it, then fsr there, and linear elsewhere"
+					"description" : "How the final frame is scaled to the window. 'sharp' enlarges by the largest whole factor with nearest-neighbour sampling and filters only the remainder, keeping pixel art crisp on any renderer. 'fsr' uses AMD FidelityFX Super Resolution 1.0 (EASU upscale + RCAS sharpen, strength from upscalingFilterSharpness) on the GPU; it needs SDL 3.4+ and selects SDL's 'gpu' renderer (Metal on macOS, Vulkan elsewhere). 'metalfx' uses Apple's MetalFX spatial scaler with SDL's 'metal' renderer (macOS 13+ / iOS 16+). 'auto' picks metalfx on Apple systems that support it, then fsr there, and linear elsewhere"
 				},
 				"downscalingFilter" : {
 					"type" : "string",

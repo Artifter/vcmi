@@ -98,6 +98,7 @@ static constexpr std::array screenUpscalerTypes =
 {
 	"auto",
 	"linear",
+	"sharp",
 	"fsr",
 	"metalfx" // last, so that it can be removed from the list on non-Apple systems
 };
