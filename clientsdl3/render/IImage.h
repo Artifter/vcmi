@@ -80,7 +80,8 @@ enum class EScalingAlgorithm : int8_t
 	NEAREST,
 	BILINEAR,
 	XBRZ_OPAQUE, // xbrz, image edges are considered to have same color as pixel inside image. Only for integer scaling
-	XBRZ_ALPHA // xbrz, image edges are considered to be transparent. Only for integer scaling
+	XBRZ_ALPHA, // xbrz, image edges are considered to be transparent. Only for integer scaling
+	MMPX // MMPX pixel art magnification, keeps the pixel style. Only for integer factors 2 and 4
 };
 
 /// Base class for images for use in client code.

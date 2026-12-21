@@ -91,6 +91,9 @@ public:
 	/// True if game images are enlarged with nearest-neighbour (crisp pixel blocks) instead of xBRZ
 	virtual bool isPixelArtScaling() const = 0;
 
+	/// True if game images are enlarged with the MMPX pixel art algorithm
+	virtual bool isMmpxScaling() const = 0;
+
 	/// Strength of the FSR RCAS sharpen pass, in AMD's own convention (0 = strongest)
 	virtual float getSharpeningStrength() const = 0;
 

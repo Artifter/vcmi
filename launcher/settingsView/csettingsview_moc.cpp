@@ -94,7 +94,9 @@ static constexpr std::array upscalingFilterTypes =
 	"xbrz4rcas",
 	"pixel2",
 	"pixel3",
-	"pixel4"
+	"pixel4",
+	"mmpx2",
+	"mmpx4"
 };
 
 static constexpr std::array screenUpscalerTypes =

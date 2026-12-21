@@ -376,7 +376,9 @@ std::shared_ptr<const ISharedImage> SDLImageShared::scaleInteger(int factor, SDL
 
 	// simple heuristics to differentiate tileable UI elements from map object / combat assets
 	EScalingAlgorithm algorithm;
-	if (ENGINE->screenHandler().isPixelArtScaling())
+	if (ENGINE->screenHandler().isMmpxScaling())
+		algorithm = EScalingAlgorithm::MMPX;
+	else if (ENGINE->screenHandler().isPixelArtScaling())
 		algorithm = EScalingAlgorithm::NEAREST; // every source pixel becomes an exact block
 	else if (mode == EImageBlitMode::OPAQUE || mode == EImageBlitMode::COLORKEY || mode == EImageBlitMode::SIMPLE)
 		algorithm = EScalingAlgorithm::XBRZ_OPAQUE;

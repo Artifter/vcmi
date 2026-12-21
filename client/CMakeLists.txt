@@ -186,6 +186,7 @@ set(vcmiclientcommon_SRCS
 	filters/xBRZ/xbrz.cpp
 
 	filters/FSR/fsr_rcas.cpp
+	filters/MMPX/mmpx.cpp
 
 	ArtifactsUIController.cpp
 	ClientLibraries.cpp
@@ -418,6 +419,7 @@ set(vcmiclientcommon_HEADERS
 	filters/xBRZ/xbrz_tools.h
 
 	filters/FSR/fsr_rcas.h
+	filters/MMPX/mmpx.h
 
 	ArtifactsUIController.h
 	CMT.h

@@ -305,7 +305,7 @@
 				},
 				"upscalingFilter" : {
 					"type" : "string",
-					"enum" : [ "auto", "none", "xbrz2", "xbrz2rcas", "xbrz3", "xbrz3rcas", "xbrz4", "xbrz4rcas", "pixel2", "pixel3", "pixel4" ],
+					"enum" : [ "auto", "none", "xbrz2", "xbrz2rcas", "xbrz3", "xbrz3rcas", "xbrz4", "xbrz4rcas", "pixel2", "pixel3", "pixel4", "mmpx2", "mmpx4" ],
 					"default" : "auto"
 				},
 				"upscalingFilterSharpness" : {

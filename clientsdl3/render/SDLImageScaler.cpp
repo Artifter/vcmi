@@ -15,6 +15,7 @@
 #include "GameEngine.h"
 #include "filters/xBRZ/xbrz.h"
 #include "filters/FSR/fsr_rcas.h"
+#include "filters/MMPX/mmpx.h"
 
 #include <tbb/parallel_for.h>
 #include <SDL3/SDL_surface.h>
@@ -207,6 +208,36 @@ void SDLImageScaler::scaleSurfaceIntegerFactor(int factor, EScalingAlgorithm alg
 								  });
 			}
 
+			break;
+		}
+		case EScalingAlgorithm::MMPX:
+		{
+			if(factor != 2 && factor != 4)
+				throw std::runtime_error("MMPX supports only scaling factors 2 and 4");
+
+			// one 2x pass for x2; x4 enlarges the x2 result once more
+			const auto scale2x = [](const uint32_t * src, uint32_t * dst, int width, int height)
+			{
+				if(height < 32)
+				{
+					mmpx::scale2x(src, dst, width, height);
+					return;
+				}
+				// each source row writes only its own two output rows, so rows can be split freely
+				tbb::parallel_for(tbb::blocked_range<int>(0, height, 16), [=](const tbb::blocked_range<int> & r)
+				{
+					mmpx::scale2x(src, dst, width, height, r.begin(), r.end());
+				});
+			};
+
+			if(factor == 2)
+				scale2x(srcPixels, dstPixels, intermediate->w, intermediate->h);
+			else
+			{
+				std::vector<uint32_t> doubled(static_cast<size_t>(intermediate->w) * 2 * intermediate->h * 2);
+				scale2x(srcPixels, doubled.data(), intermediate->w, intermediate->h);
+				scale2x(doubled.data(), dstPixels, intermediate->w * 2, intermediate->h * 2);
+			}
 			break;
 		}
 		default:

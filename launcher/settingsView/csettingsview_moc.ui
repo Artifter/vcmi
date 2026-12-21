@@ -1151,7 +1151,7 @@ A lower limit can reduce power usage.</string>
                      <property name="toolTip">
                       <string>Upscaling enlarges the original low‑resolution game graphics to match your window or screen.
 
-Use an xBRZ filter if you want smoother edges and improved‑looking graphics at higher resolutions. Variants named + Sharpen add extra definition. Use a Pixel filter to keep the original crisp pixel art while text and the interface are drawn at full resolution.
+Use an xBRZ filter if you want smoother edges and improved‑looking graphics at higher resolutions. Variants named + Sharpen add extra definition. Use a Pixel filter to keep the original crisp pixel art while text and the interface are drawn at full resolution. MMPX keeps the pixel style too, with smoother edges.
 
 Automatic is recommended when you do not need a specific visual style.</string>
                      </property>
@@ -1214,6 +1214,16 @@ Automatic is recommended when you do not need a specific visual style.</string>
                      <item>
                       <property name="text">
                        <string>Pixel x4</string>
+                      </property>
+                     </item>
+                     <item>
+                      <property name="text">
+                       <string>MMPX x2</string>
+                      </property>
+                     </item>
+                     <item>
+                      <property name="text">
+                       <string>MMPX x4</string>
                       </property>
                      </item>
                     </widget>
